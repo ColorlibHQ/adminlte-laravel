@@ -88,6 +88,70 @@ class ThemeColorsTest extends TestCase
         $this->assertStringContainsString('--bs-btn-color: #000000;', ThemeColors::styles());
     }
 
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public static function button_colors(): array
+    {
+        return [
+            'gray switches on hover' => ['#808080', '#000000', '#ffffff', '#ffffff'],
+            'gray switches only on active' => ['#949494', '#000000', '#000000', '#ffffff'],
+            'light stays black' => ['#ffc107', '#000000', '#000000', '#000000'],
+            'dark stays white' => ['#123456', '#ffffff', '#ffffff', '#ffffff'],
+            'black' => ['#000000', '#ffffff', '#ffffff', '#ffffff'],
+            'white' => ['#ffffff', '#000000', '#000000', '#000000'],
+        ];
+    }
+
+    #[DataProvider('button_colors')]
+    public function test_button_states_have_sufficient_text_contrast(string $color, string $normalForeground, string $hoverForeground, string $activeForeground): void
+    {
+        foreach (['primary', 'secondary'] as $variant) {
+            Config::set("adminlte.{$variant}_color", $color);
+            $css = ThemeColors::styles();
+
+            $this->assertSame(1, preg_match('/\.btn-'.$variant.' \{([^}]*)\}/', $css, $block));
+            preg_match_all('/(--bs-btn-[\w-]+): (#[0-9a-f]{6});/', $block[1], $matches, PREG_SET_ORDER);
+            $properties = [];
+            foreach ($matches as $match) {
+                $properties[$match[1]] = $match[2];
+            }
+
+            $this->assertSame($normalForeground, $properties['--bs-btn-color']);
+            $this->assertSame($hoverForeground, $properties['--bs-btn-hover-color']);
+            $this->assertSame($activeForeground, $properties['--bs-btn-active-color']);
+
+            foreach (['', 'hover-', 'active-'] as $state) {
+                $foreground = $properties["--bs-btn-{$state}color"];
+                $background = $properties["--bs-btn-{$state}bg"];
+                $this->assertGreaterThanOrEqual(4.5, $this->contrastRatio($foreground, $background));
+            }
+
+            $this->assertSame(1, preg_match('/\.btn-outline-'.$variant.' \{([^}]*)\}/', $css, $outline));
+            $this->assertStringContainsString("--bs-btn-hover-color: $normalForeground;", $outline[1]);
+            $this->assertStringContainsString("--bs-btn-active-color: $normalForeground;", $outline[1]);
+        }
+    }
+
+    private function contrastRatio(string $foreground, string $background): float
+    {
+        $luminance = static function (string $color): float {
+            $result = 0.0;
+            foreach ([0.2126, 0.7152, 0.0722] as $index => $weight) {
+                $channel = hexdec(substr($color, 1 + $index * 2, 2)) / 255;
+                $result += $weight * ($channel <= 0.04045
+                    ? $channel / 12.92
+                    : (($channel + 0.055) / 1.055) ** 2.4);
+            }
+
+            return $result;
+        };
+
+        $values = [$luminance($foreground), $luminance($background)];
+
+        return (max($values) + 0.05) / (min($values) + 0.05);
+    }
+
     public function test_secondary_color_matches_bootstraps_compiled_button_variant(): void
     {
         Config::set('adminlte.secondary_color', '#6c757d');
@@ -203,5 +267,17 @@ class ThemeColorsTest extends TestCase
         $view = view('adminlte::demo.theme-generator')->render();
 
         $this->assertSame(1, preg_match_all('/name="secondary_color"[^>]*value="#6c757d"/', $view));
+    }
+
+    public function test_theme_generator_uses_each_button_state_background_for_contrast(): void
+    {
+        $this->withoutVite();
+
+        $view = view('adminlte::demo.theme-generator')->render();
+
+        $this->assertStringContainsString('--bs-btn-hover-color: ${contrast(hoverBg)};', $view);
+        $this->assertStringContainsString('--bs-btn-hover-bg: ${hoverBg};', $view);
+        $this->assertStringContainsString('--bs-btn-active-color: ${contrast(activeBg)};', $view);
+        $this->assertStringContainsString('--bs-btn-active-bg: ${activeBg};', $view);
     }
 }

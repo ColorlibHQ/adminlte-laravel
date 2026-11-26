@@ -141,9 +141,9 @@ put there. Leave a key `null` to change nothing; when all five are `null` no
 `<style>` element is rendered at all.
 
 `primary_color` and `secondary_color` also recompute hover/active button shades using Bootstrap's
-own `shade-color()` weights, and flips button text between black and white the
-way Bootstrap's `color-contrast()` does — so a custom brand color behaves like a
-recompiled `$primary` or `$secondary` rather than a flat color swap. Only
+own `shade-color()` weights. Button text is chosen independently against each
+state's background using Bootstrap's `color-contrast()` approach, so it may
+change between black and white on hover or activation. Only
 `primary_color` changes link colors. `secondary_color` does not change the
 separate `--bs-secondary-bg` or `--bs-secondary-color` surface variables.
 

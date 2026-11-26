@@ -149,17 +149,19 @@
 
         function buttonCss(variant, color) {
             const fg = contrast(color);
+            const hoverBg = shade(color, SHADE_HOVER_BG);
+            const activeBg = shade(color, SHADE_ACTIVE_BG);
             return `
 .btn-${variant} {
     --bs-btn-color: ${fg};
     --bs-btn-bg: ${color};
     --bs-btn-border-color: ${color};
-    --bs-btn-hover-color: ${fg};
-    --bs-btn-hover-bg: ${shade(color, SHADE_HOVER_BG)};
+    --bs-btn-hover-color: ${contrast(hoverBg)};
+    --bs-btn-hover-bg: ${hoverBg};
     --bs-btn-hover-border-color: ${shade(color, SHADE_HOVER_BORDER)};
     --bs-btn-focus-shadow-rgb: ${rgb(color)};
-    --bs-btn-active-color: ${fg};
-    --bs-btn-active-bg: ${shade(color, SHADE_ACTIVE_BG)};
+    --bs-btn-active-color: ${contrast(activeBg)};
+    --bs-btn-active-bg: ${activeBg};
     --bs-btn-active-border-color: ${shade(color, SHADE_ACTIVE_BORDER)};
     --bs-btn-disabled-color: ${fg};
     --bs-btn-disabled-bg: ${color};
