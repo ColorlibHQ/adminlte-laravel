@@ -238,13 +238,15 @@ Routes:
 
 ### `file-manager`
 
-No database. Browses files via Laravel's `Storage`.
+No database. Browses, uploads to and deletes from the `public` disk through
+Laravel's `Storage`.
 
 | Type | Items |
 |------|-------|
 | Controllers | `FileManagerController` |
 | Views | `file-manager/` |
 | Routes | `file-manager` |
+| Tests | `FileManagerTest` |
 
 Routes:
 
@@ -253,6 +255,55 @@ Routes:
 | GET | `/admin/file-manager` | `adminlte.file-manager.index` |
 | POST | `/admin/file-manager/upload` | `adminlte.file-manager.upload` |
 | DELETE | `/admin/file-manager` | `adminlte.file-manager.destroy` |
+
+**Files on the `public` disk are public.** Anyone who has a file's URL
+(`/storage/…`) can open it, signed in or not. The controller limits what can
+get there:
+
+- Uploads must be on the `extensions` allowlist, checked against the file's
+  name *and* its content. A file is stored under a random name with the
+  extension that matches its content, so a page saved as `notes.txt` is refused
+  rather than stored as `.html`.
+- Uploads only go into folders that already exist. Paths with `..`, hidden
+  (`.`) segments or empty segments return 404.
+- Delete removes one existing file inside the disk, never a folder.
+
+Configure it in `config/adminlte.php`:
+
+```php
+'file_manager' => [
+    // true hides the upload form and delete buttons and refuses both (403).
+    'read_only' => env('ADMINLTE_FILE_MANAGER_READ_ONLY', false),
+    // A permission name, e.g. 'manage-files'. Checked with the RBAC scaffold's
+    // hasPermission() when the user model has it, otherwise as a Gate ability.
+    // null lets every signed-in user upload and delete.
+    'permission' => null,
+    'extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'csv', 'docx', 'xlsx', 'pptx', 'zip'],
+    'max_kb' => 10240,
+],
+```
+
+Keep script-capable types off the allowlist: `svg`, `html`/`htm`, `xml`,
+`js` and anything PHP. The browser runs an SVG's or HTML file's scripts on your
+domain.
+
+On a **public demo**, where visitors share one signed-in account, set
+`ADMINLTE_FILE_MANAGER_READ_ONLY=true`.
+
+Belt and braces for the web server: never let it run PHP under `/storage/`.
+With Nginx, for example:
+
+```nginx
+location ^~ /storage/ {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" always;
+    try_files $uri /index.php?$query_string;
+}
+```
+
+The `^~` prefix match stops Nginx from handing `.php` files under `/storage/`
+to PHP-FPM. The fallback to `index.php` keeps Laravel's own `storage/{path}`
+route working for the `local` disk.
 
 ### `profile`
 

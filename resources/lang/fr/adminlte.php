@@ -101,6 +101,7 @@ return [
     'events' => 'Événements',
     'faq' => 'FAQ',
     'file_manager' => 'Gestionnaire de fichiers',
+    'file_manager_read_only' => 'L’envoi et la suppression de fichiers sont désactivés ici.',
     'folders' => 'Dossiers',
     'frequently_asked' => 'Questions fréquemment posées',
     'from' => 'De',

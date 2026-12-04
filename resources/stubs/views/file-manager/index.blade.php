@@ -46,14 +46,25 @@
         {{-- Sidebar: quick links + upload --}}
         <div class="col-lg-3">
             <x-adminlte-card title="{{ __('adminlte.upload') }}" icon="bi bi-cloud-arrow-up">
-                <form method="POST" action="{{ route('adminlte.file-manager.upload') }}" enctype="multipart/form-data">
-                    @csrf
-                    <input type="hidden" name="path" value="{{ $path }}">
-                    <input type="file" name="file" class="form-control mb-2" required>
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="bi bi-cloud-upload me-1" aria-hidden="true"></i> {{ __('adminlte.upload') }}
-                    </button>
-                </form>
+                @if ($readOnly)
+                    <p class="text-secondary small mb-0">{{ __('adminlte.file_manager_read_only') }}</p>
+                @else
+                    <form method="POST" action="{{ route('adminlte.file-manager.upload') }}" enctype="multipart/form-data">
+                        @csrf
+                        <input type="hidden" name="path" value="{{ $path }}">
+                        <input type="file" name="file" id="file-manager-upload"
+                               class="form-control mb-2 @error('file') is-invalid @enderror"
+                               accept="{{ collect($extensions)->map(fn ($ext) => '.'.$ext)->implode(',') }}"
+                               aria-describedby="file-manager-upload-help" required>
+                        @error('file')
+                            <div class="invalid-feedback mb-2">{{ $message }}</div>
+                        @enderror
+                        <div id="file-manager-upload-help" class="form-text mb-2">{{ implode(', ', $extensions) }}</div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-cloud-upload me-1" aria-hidden="true"></i> {{ __('adminlte.upload') }}
+                        </button>
+                    </form>
+                @endif
             </x-adminlte-card>
 
             <div class="card">
@@ -160,15 +171,17 @@
                                                 <span class="text-truncate" title="{{ number_format($file['size'] / 1024, 1) }} KB">
                                                     {{ number_format($file['size'] / 1024, 1) }} KB
                                                 </span>
-                                                <form method="POST" action="{{ route('adminlte.file-manager.destroy') }}" class="d-inline"
-                                                      onsubmit="return confirm('{{ __('adminlte.confirm_delete') }}');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <input type="hidden" name="path" value="{{ $file['path'] }}">
-                                                    <button class="btn btn-sm btn-link text-danger p-0" title="{{ __('adminlte.confirm_delete') }}">
-                                                        <i class="bi bi-trash" aria-hidden="true"></i>
-                                                    </button>
-                                                </form>
+                                                @unless ($readOnly)
+                                                    <form method="POST" action="{{ route('adminlte.file-manager.destroy') }}" class="d-inline"
+                                                          onsubmit="return confirm('{{ __('adminlte.confirm_delete') }}');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <input type="hidden" name="path" value="{{ $file['path'] }}">
+                                                        <button class="btn btn-sm btn-link text-danger p-0" title="{{ __('adminlte.confirm_delete') }}">
+                                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                                        </button>
+                                                    </form>
+                                                @endunless
                                             </div>
                                         </div>
                                     </div>

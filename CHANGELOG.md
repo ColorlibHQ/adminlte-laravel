@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-04
+
+### Security
+
+- **The scaffolded file manager accepted any file type and served it publicly.**
+  `adminlte:scaffold file-manager` published a controller that validated
+  uploads only as `file|max:10240` and stored them on the `public` disk, where
+  they are served at `/storage/…`. Laravel names a stored file after its
+  content, so an HTML page uploaded under any name, even `notes.txt`, was stored
+  as `.html`, and an SVG as `.svg`. Both run scripts in the browser on your
+  domain (stored XSS, phishing pages). A signed-in user could also create
+  folders at any path and delete any file on the disk.
+
+  The controller now:
+
+  - accepts only an allowlist of types, checked against the file's name and
+    its content (`File::types()->extensions()`). SVG, HTML and PHP are refused.
+  - uploads only into folders that already exist. Paths with `..`, hidden or
+    empty segments return 404 instead of throwing a 500.
+  - deletes only an existing file inside the disk.
+  - supports a `permission` for uploads and deletes, and a `read_only` mode
+    (`ADMINLTE_FILE_MANAGER_READ_ONLY`) for public demos.
+
+  A new `FileManagerTest` is published with the section. The view hides the
+  upload form and delete buttons when writing is not allowed, and now shows
+  validation errors.
+
+  **Apps that already scaffolded the file manager keep the old controller.**
+  Re-publish it with `php artisan adminlte:scaffold file-manager --force`. This
+  overwrites `FileManagerController`, the `file-manager` views and the test, so
+  re-apply any local changes afterwards. Then delete anything on the public disk
+  you did not put there. `docs/scaffolding.md` also has an Nginx rule that keeps
+  PHP from running under `/storage/`.
+
 ## [1.7.1] - 2026-11-17
 
 ### Changed

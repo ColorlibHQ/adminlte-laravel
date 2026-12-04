@@ -101,6 +101,7 @@ return [
     'events' => 'Eventos',
     'faq' => 'Perguntas frequentes',
     'file_manager' => 'Gerenciador de arquivos',
+    'file_manager_read_only' => 'O envio e a exclusão de arquivos estão desativados aqui.',
     'folders' => 'Pastas',
     'frequently_asked' => 'Perguntas frequentes',
     'from' => 'De',

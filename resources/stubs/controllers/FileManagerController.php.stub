@@ -7,14 +7,25 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\File;
 
+/**
+ * Browses, uploads to and deletes from one storage disk.
+ *
+ * The disk is public: an uploaded file can be opened by anyone who has its
+ * URL. Uploads are therefore limited to an allowlist of file types, checked
+ * against both the file's name and its content, and only go into folders
+ * that already exist. Configure it under `file_manager` in config/adminlte.php.
+ */
 class FileManagerController extends Controller
 {
     private string $disk = 'public';
 
     public function index(Request $request): View
     {
-        $path = trim($request->get('path', ''), '/');
+        $path = $this->cleanPath($request->query('path'));
+
+        abort_unless($path === '' || Storage::disk($this->disk)->directoryExists($path), 404);
 
         $directories = collect(Storage::disk($this->disk)->directories($path));
         $files = collect(Storage::disk($this->disk)->files($path))
@@ -25,27 +36,108 @@ class FileManagerController extends Controller
                 'modified' => Storage::disk($this->disk)->lastModified($file),
             ]);
 
-        return view('adminlte.file-manager.index', compact('directories', 'files', 'path'));
+        $readOnly = ! $this->canWrite($request);
+        $extensions = $this->allowedExtensions();
+
+        return view('adminlte.file-manager.index', compact('directories', 'files', 'path', 'readOnly', 'extensions'));
     }
 
     public function upload(Request $request): RedirectResponse
     {
+        $this->authorizeWrite($request);
+
+        $extensions = $this->allowedExtensions();
+
         $request->validate([
-            'file' => ['required', 'file', 'max:10240'],
+            'file' => [
+                'required',
+                File::types($extensions)
+                    ->extensions($extensions)
+                    ->max((int) config('adminlte.file_manager.max_kb', 10240)),
+            ],
             'path' => ['nullable', 'string'],
         ]);
 
-        $request->file('file')->store($request->get('path', ''), $this->disk);
+        $path = $this->cleanPath($request->input('path'));
+
+        abort_unless($path === '' || Storage::disk($this->disk)->directoryExists($path), 404);
+
+        // store() names the file with a random hash and the extension that
+        // matches its content, which the rule above has limited to the allowlist.
+        $request->file('file')->store($path, $this->disk);
 
         return back()->with('status', __('adminlte.upload'));
     }
 
     public function destroy(Request $request): RedirectResponse
     {
+        $this->authorizeWrite($request);
+
         $request->validate(['path' => ['required', 'string']]);
 
-        Storage::disk($this->disk)->delete($request->get('path'));
+        $path = $this->cleanPath($request->input('path'));
+
+        abort_unless($path !== '' && Storage::disk($this->disk)->fileExists($path), 404);
+
+        Storage::disk($this->disk)->delete($path);
 
         return back()->with('status', __('adminlte.delete_message'));
+    }
+
+    /**
+     * Normalise a path from the request and reject anything that could leave
+     * the disk's root: `..`, `.` and hidden segments, empty segments, NUL bytes.
+     */
+    private function cleanPath(mixed $path): string
+    {
+        $path = trim(str_replace('\\', '/', is_string($path) ? $path : ''), '/');
+
+        if ($path === '') {
+            return '';
+        }
+
+        foreach (explode('/', $path) as $segment) {
+            abort_if($segment === '' || str_starts_with($segment, '.') || str_contains($segment, "\0"), 404);
+        }
+
+        return $path;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function allowedExtensions(): array
+    {
+        return array_values(config('adminlte.file_manager.extensions', [
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'csv', 'docx', 'xlsx', 'pptx', 'zip',
+        ]));
+    }
+
+    private function canWrite(Request $request): bool
+    {
+        if (config('adminlte.file_manager.read_only', false)) {
+            return false;
+        }
+
+        $permission = config('adminlte.file_manager.permission');
+
+        if (! $permission) {
+            return true;
+        }
+
+        $user = $request->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return method_exists($user, 'hasPermission')
+            ? $user->hasPermission($permission)
+            : $user->can($permission);
+    }
+
+    private function authorizeWrite(Request $request): void
+    {
+        abort_unless($this->canWrite($request), 403);
     }
 }
