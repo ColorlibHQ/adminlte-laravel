@@ -122,6 +122,7 @@ class ScaffoldCommand extends Command
         ],
         'file-manager' => [
             'controllers' => ['FileManagerController'],
+            'tests' => ['FileManagerTest'],
             'views' => 'file-manager',
             'routes' => 'file-manager',
         ],

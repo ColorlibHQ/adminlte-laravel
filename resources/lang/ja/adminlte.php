@@ -101,6 +101,7 @@ return [
     'events' => 'イベント',
     'faq' => 'よくある質問',
     'file_manager' => 'ファイルマネージャー',
+    'file_manager_read_only' => 'ここではアップロードと削除は無効になっています。',
     'folders' => 'フォルダ',
     'frequently_asked' => 'よくある質問',
     'from' => '差出人',

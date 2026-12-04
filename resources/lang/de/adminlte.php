@@ -144,6 +144,7 @@ return [
     'events' => 'Ereignisse',
     'faq' => 'FAQ',
     'file_manager' => 'Dateimanager',
+    'file_manager_read_only' => 'Hochladen und Löschen sind hier deaktiviert.',
     'folders' => 'Ordner',
     'frequently_asked' => 'Häufig gestellte Fragen',
     'from' => 'Von',

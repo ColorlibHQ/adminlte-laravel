@@ -185,6 +185,7 @@ return [
     'events' => 'Events',
     'faq' => 'FAQ',
     'file_manager' => 'File Manager',
+    'file_manager_read_only' => 'Uploads and deletes are turned off here.',
     'folders' => 'Folders',
     'frequently_asked' => 'Frequently Asked Questions',
     'from' => 'From',

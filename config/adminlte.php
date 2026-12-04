@@ -141,6 +141,20 @@ return [
     'demo' => true,
     'demo_middleware' => ['web', 'auth'],
 
+    // File manager (`adminlte:scaffold file-manager`). Files go to the public
+    // disk, so anyone with a file's URL can open it. Uploads must match
+    // `extensions` by name and by content (keep script-capable types such as
+    // svg, html and php out) and can only go into folders that already exist.
+    // `permission` restricts uploads and deletes to users who hold it (the
+    // RBAC scaffold's hasPermission(), otherwise a Gate ability); null lets
+    // every signed-in user write. Set `read_only` on a public demo.
+    'file_manager' => [
+        'read_only' => env('ADMINLTE_FILE_MANAGER_READ_ONLY', false),
+        'permission' => null,
+        'extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'csv', 'docx', 'xlsx', 'pptx', 'zip'],
+        'max_kb' => 10240,
+    ],
+
     // In-app documentation viewer: renders this package's docs/*.md files at
     // /docs and /docs/{page}. Set 'docs' => false to disable the route.
     'docs' => true,

@@ -179,6 +179,7 @@ return [
     'events' => 'Eventos',
     'faq' => 'Preguntas frecuentes',
     'file_manager' => 'Gestor de archivos',
+    'file_manager_read_only' => 'La subida y el borrado de archivos están desactivados aquí.',
     'folders' => 'Carpetas',
     'frequently_asked' => 'Preguntas frecuentes',
     'from' => 'De',

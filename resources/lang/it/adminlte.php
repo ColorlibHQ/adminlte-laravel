@@ -101,6 +101,7 @@ return [
     'events' => 'Eventi',
     'faq' => 'FAQ',
     'file_manager' => 'Gestore file',
+    'file_manager_read_only' => 'Il caricamento e l’eliminazione dei file sono disattivati qui.',
     'folders' => 'Cartelle',
     'frequently_asked' => 'Domande frequenti',
     'from' => 'Da',

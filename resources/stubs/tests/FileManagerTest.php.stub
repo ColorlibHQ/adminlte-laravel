@@ -1,0 +1,150 @@
+<?php
+
+namespace Tests\Feature\AdminLte;
+
+use {{ users_model_import }};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class FileManagerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('public');
+        $this->withoutVite();
+    }
+
+    /**
+     * An upload whose MIME type is read from its bytes, as in a real request.
+     * UploadedFile::fake() reports the type from the file name instead.
+     */
+    private function realUpload(string $name, string $content): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'adminlte');
+        file_put_contents($path, $content);
+
+        return new UploadedFile($path, $name, null, null, true);
+    }
+
+    public function test_guests_are_redirected_from_the_file_manager(): void
+    {
+        $this->get(route('adminlte.file-manager.index'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_a_user_can_browse_and_upload_an_allowed_file(): void
+    {
+        Storage::disk('public')->makeDirectory('documents');
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('adminlte.file-manager.upload'), [
+                'path' => 'documents',
+                'file' => UploadedFile::fake()->image('photo.jpg'),
+            ])
+            ->assertRedirect();
+
+        $this->assertCount(1, Storage::disk('public')->files('documents'));
+    }
+
+    public function test_script_capable_files_are_rejected_whatever_their_name(): void
+    {
+        $user = User::factory()->create();
+
+        $uploads = [
+            $this->realUpload('shell.php', '<?php echo 1;'),
+            $this->realUpload('notes.txt', '<?php echo 1;'),
+            $this->realUpload('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+            $this->realUpload('logo.png', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+            $this->realUpload('page.txt', '<html><body><script>alert(1)</script></body></html>'),
+        ];
+
+        foreach ($uploads as $file) {
+            $this->actingAs($user)
+                ->post(route('adminlte.file-manager.upload'), ['file' => $file])
+                ->assertSessionHasErrors('file');
+        }
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_stored_file_takes_the_extension_of_its_content(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post(route('adminlte.file-manager.upload'), [
+                'file' => $this->realUpload('photo.gif', 'GIF89a<?php echo 1; ?>'),
+            ])
+            ->assertRedirect();
+
+        $files = Storage::disk('public')->allFiles();
+
+        $this->assertCount(1, $files);
+        $this->assertStringEndsWith('.gif', $files[0]);
+    }
+
+    public function test_paths_cannot_leave_the_disk_or_create_folders(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['../', '../public', 'a/../../b', '.hidden', 'missing-folder'] as $path) {
+            $this->actingAs($user)
+                ->get(route('adminlte.file-manager.index', ['path' => $path]))
+                ->assertNotFound();
+
+            $this->actingAs($user)
+                ->post(route('adminlte.file-manager.upload'), [
+                    'path' => $path,
+                    'file' => UploadedFile::fake()->image('photo.jpg'),
+                ])
+                ->assertNotFound();
+        }
+
+        $this->assertSame([], Storage::disk('public')->allDirectories());
+    }
+
+    public function test_delete_only_removes_an_existing_file_inside_the_disk(): void
+    {
+        $user = User::factory()->create();
+        Storage::disk('public')->put('keep.txt', 'keep');
+        Storage::disk('public')->put('remove.txt', 'remove');
+
+        $this->actingAs($user)
+            ->delete(route('adminlte.file-manager.destroy'), ['path' => '../keep.txt'])
+            ->assertNotFound();
+
+        $this->actingAs($user)
+            ->delete(route('adminlte.file-manager.destroy'), ['path' => 'remove.txt'])
+            ->assertRedirect();
+
+        $this->assertTrue(Storage::disk('public')->exists('keep.txt'));
+        $this->assertFalse(Storage::disk('public')->exists('remove.txt'));
+    }
+
+    public function test_read_only_mode_blocks_uploads_and_deletes(): void
+    {
+        config(['adminlte.file_manager.read_only' => true]);
+
+        $user = User::factory()->create();
+        Storage::disk('public')->put('keep.txt', 'keep');
+
+        $this->actingAs($user)
+            ->get(route('adminlte.file-manager.index'))
+            ->assertOk()
+            ->assertDontSee(route('adminlte.file-manager.upload'));
+
+        $this->actingAs($user)
+            ->post(route('adminlte.file-manager.upload'), ['file' => UploadedFile::fake()->image('photo.jpg')])
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->delete(route('adminlte.file-manager.destroy'), ['path' => 'keep.txt'])
+            ->assertForbidden();
+
+        $this->assertSame(['keep.txt'], Storage::disk('public')->allFiles());
+    }
+}

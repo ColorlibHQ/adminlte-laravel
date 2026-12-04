@@ -101,6 +101,7 @@ return [
     'events' => '事件',
     'faq' => '常见问题',
     'file_manager' => '文件管理器',
+    'file_manager_read_only' => '此处已禁用上传和删除。',
     'folders' => '文件夹',
     'frequently_asked' => '常见问题解答',
     'from' => '发件人',
